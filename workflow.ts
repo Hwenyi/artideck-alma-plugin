@@ -1,8 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const lite = ['artifacts', 'interface-craft']
-export const fullSkills = [...lite, 'route', 'brainstorming', 'design-system', 'executing-specs', 'using-git-worktrees', 'verifying']
+export function fullSkills(source: string) {
+  const names = readdirSync(source, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
+  const route = readFileSync(join(source, 'route/SKILL.md'), 'utf8')
+  const referenced = Array.from(route.matchAll(/adeck:([\w-]+)/g), match => match[1])
+  return [...new Set(['route', ...lite, 'brainstorming', ...referenced, ...names])]
+}
 
 const block = /\n\n<artideck-alma-route>[\s\S]*?<\/artideck-alma-route>/g
 const tools = (source: string) => `Alma adapter for the workflow above:
@@ -19,7 +24,7 @@ export function workflow(source: string, full: () => boolean, warn: (error: Erro
       let skill = 'route'
       try {
         let raw = ''
-        for (skill of ['route', ...fullSkills.filter(name => name !== 'route')]) {
+        for (skill of fullSkills(source)) {
           const text = readFileSync(join(source, skill, 'SKILL.md'), 'utf8')
           const parsed = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text)
           if (!parsed || !parsed[2].trim() || !parsed[1].split(/\r?\n/).includes('name: ' + skill)) throw Error('invalid skill')
