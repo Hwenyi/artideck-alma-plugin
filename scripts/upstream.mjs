@@ -61,6 +61,10 @@ function inventory(dir, prefix = '') {
   })
 }
 const paths = files.map(e => e.path).sort()
+// Pin the reviewed list independently of both the checkout and the next tag.
+const inventoryText = paths.filter(p => p.startsWith('skills/')).map(p => `upstream/${p}\n`).join('')
+assert.equal(createHash('sha256').update(inventoryText).digest('hex'),
+  '9e56c990560125751de73f2784804e2041f8a62c9413f029548d5781bdad9337', 'Review skill and reference inventory')
 assert.deepEqual(inventory('upstream').sort(), [...paths, 'package.json'].sort(), 'Resource inventory changed')
 const names = paths.filter(p => p.endsWith('/SKILL.md')).map(p => p.split('/')[1])
 assert.deepEqual(names, ['artifacts', 'brainstorming', 'design-system', 'executing-specs', 'interface-craft', 'route', 'using-git-worktrees', 'verifying'])
