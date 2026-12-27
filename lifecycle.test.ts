@@ -18,7 +18,7 @@ if (!process.env.ARTIDECK_TEST_HOME) {
   }, 15000)
 } else {
   const home = process.env.ARTIDECK_TEST_HOME
-  if (homedir() !== home || readdirSync(home).some(name => name !== 'Library')) throw Error('Expected isolated HOME')
+  if (homedir() !== home || !/\/artideck-test-[\w-]+$/.test(home) || existsSync(join(home, '.config/alma'))) throw Error('Expected isolated HOME')
   const { activateMode } = await import('./mode')
   const { activateFeedback, connectFeedback } = await import('./feedback')
   const plugin = join(home, 'plugin'), skills = join(plugin, 'upstream/skills')
