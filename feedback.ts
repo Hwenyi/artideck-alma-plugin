@@ -3,7 +3,9 @@ import { readState, reviewText, sourceKey } from './decisions'
 import { formatFeedback, type Thread } from './formatFeedback'
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import manifest from './manifest.json'
+import upstream from './upstream/package.json'
 import { almaDir } from './alma'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -35,35 +37,93 @@ export function prepareFeedback(e: Pick<Event, 'project' | 'artifact' | 'title'>
 async function register(cli: string, source: string, instance: string) {
   const run = async (...args: string[]) => {
     const { stdout } = await promisify(execFile)(cli, ['integration', ...args, '--json'], { timeout: 2000 })
-    return JSON.parse(stdout).data.integrations.find((i: any) => i.name === integration.name)?.dir
+    const entries = JSON.parse(stdout).data.integrations.filter((i: any) => i.name === integration.name)
+    if (entries.length > 1 || (entries.length && !entries[0].dir)) throw Error('同名 Integration 注册异常。')
+    return entries[0]?.dir as string | undefined
   }
   mkdirSync(root, { recursive: true, mode: 0o700 })
-  const previous = await run('list')
+  if (!lstatSync(root).isDirectory()) throw Error('插件状态目录被占用。')
   const owner = join(root, 'owner')
-  if (previous && session(previous).instance !== readFileSync(owner, 'utf8')) throw Error('同名 Integration 已存在，未覆盖。')
-  const stage = mkdtempSync(join(root, 'register-'))
+  const files = ['integration.json', 'main.mjs', 'session.json']
+  const conflict = Error('同名 Integration 归属不明或含其他文件，已保留。')
+  function owned(dir: string): string {
+    try {
+      if (!lstatSync(dir).isDirectory() || !lstatSync(owner).isFile() || readdirSync(dir).length !== files.length ||
+          !files.every(file => lstatSync(join(dir, file)).isFile())) throw conflict
+      const id = session(dir).instance
+      if (id && readFileSync(owner, 'utf8').split('\n').includes(id)) return id
+    } catch {}
+    throw conflict
+  }
+  const previous = await run('list')
+  const old = previous && owned(previous)
+  const marker = lstatSync(owner, { throwIfNoEntry: false })
+  if (marker && (!marker.isFile() || !/^[a-f0-9-]{36}(\n[a-f0-9-]{36})?$/.test(readFileSync(owner, 'utf8')))) throw conflict
+  const temp = mkdtempSync(join(root, 'register-'))
+  const stage = join(temp, 'copy')
+  const remember = (ids: string) => {
+    writeFileSync(join(temp, 'owner'), ids, { mode: 0o600 })
+    renameSync(join(temp, 'owner'), owner)
+  }
+  let registered: string | undefined
+  const unregister = async () => {
+    const current = await run('list')
+    if (!current) return
+    if (registered && current !== registered) throw conflict
+    if (owned(current) !== instance) return
+    if (await run('remove', integration.name)) throw Error('回传副本未注销。')
+  }
   try {
+    mkdirSync(stage)
     for (const file of ['integration.json', 'main.mjs']) copyFileSync(join(source, 'integration', file), join(stage, file))
     writeFileSync(join(stage, 'session.json'), JSON.stringify({ port, instance }), { mode: 0o600 })
-    const dir = await run('add', stage)
-    if (session(dir).instance !== instance) throw Error('Artideck 回传注册失败')
-    writeFileSync(owner, instance, { mode: 0o600 })
-    return async () => {
-      const current = await run('list')
-      if (current === dir && session(current).instance === instance) await run('remove', integration.name)
+    // The CLI may replace the copy and exit before acknowledging the add.
+    remember(old ? `${old}\n${instance}` : instance)
+    try {
+      const dir = await run('add', stage)
+      registered = dir
+      if (!dir || owned(dir) !== instance || !files.every(file => readFileSync(join(dir, file)).equals(readFileSync(join(stage, file))))) throw Error('回传副本验证失败。')
+      remember(instance)
+      return unregister
+    } catch (error) {
+      await unregister()
+      throw error
     }
-  } finally { rmSync(stage, { recursive: true, force: true }) }
+  } finally { rmSync(temp, { recursive: true, force: true }) }
 }
 
 export async function activateFeedback(ctx: any, cli: string, checked: (event: Event) => Promise<boolean>) {
   const instance = randomUUID()
-  const unregister = await register(cli, ctx.extensionPath, instance)
-  return connectFeedback(ctx,cli,checked,instance,unregister)
+  const failure = (error: unknown) => Error(`Artideck v${manifest.version} · Skills ${upstream.version} · ${error instanceof Error ? error.message : error} 请检查 adeck integration list 和插件状态后重新启用。`)
+  try {
+    const unregister = await register(cli, ctx.extensionPath, instance)
+    try {
+      return await connectFeedback(ctx, cli, checked, instance, async () => {
+        try { await unregister() } catch (error) { throw failure(error) }
+      })
+    } catch (error) {
+      await unregister()
+      throw error
+    }
+  } catch (error) { throw failure(error) }
 }
 
 export async function connectFeedback(ctx:any, cli:string, checked:(event:Event)=>Promise<boolean>, instance:string, unregister:()=>Promise<void>, request=fetch, read=readState) {
   const store = ctx.storage.local
-  const docs: Record[] = (await store.get('documents', [])).map(({project,artifact,conversation,sent,pending}:Record)=>({project,artifact,conversation,sent,pending}))
+  const restored = new Map<string, Record>()
+  for (const item of await store.get('documents', [])) {
+    if (!item || typeof item.project !== 'string' || !item.project.startsWith('/') ||
+        !/^(document|artboard)\/[a-z0-9][a-z0-9-]*$/.test(item.artifact) || typeof item.conversation !== 'string') continue
+    const { project, artifact, conversation, sent = [], pending = [] } = item
+    const key = sourceKey(item)
+    const prior = restored.get(key)
+    const doc = prior ?? { project, artifact, conversation, sent: [] }
+    if (doc.conversation !== conversation) doc.conversation = ''
+    doc.sent = [...new Set([...doc.sent, ...sent])]
+    if (pending.length) doc.pending = [...new Set([...(doc.pending || []), ...pending])]
+    restored.set(key, doc)
+  }
+  const docs = [...restored.values()]
   const save = async () => { await store.set('documents', docs); await store.flush?.() }
   const notify = (message: string) => ctx.ui.showNotification(message, { type: 'info' })
   let active = true
@@ -94,7 +154,6 @@ export async function connectFeedback(ctx:any, cli:string, checked:(event:Event)
       },warn))
     }catch{warn()}
   }
-  for(const doc of docs)bind(doc)
   async function receive(e: Event, choice?:Choice, valid=()=>true) {
     const { conversation, project, artifact } = e
     if (!active || !/^[\w-]{1,128}$/.test(conversation) || !/^(document|artboard)\/[a-z0-9][a-z0-9-]*$/.test(artifact) || !project?.startsWith('/')) return 'invalid'
@@ -190,10 +249,24 @@ export async function connectFeedback(ctx:any, cli:string, checked:(event:Event)
       try { return await receive(event) } finally { busy.delete(id) }
     },
   })
-  const deleted = ctx.events.on('thread.deleted', async ({ threadId }: any) => {
-    removed.add(threadId)
-    for (const doc of docs) if (doc.conversation === threadId) { doc.conversation = ''; bind(doc) }
-    await save()
-  })
-  return async () => { active = false; for(const stop of watchers.values()) stop(); command.dispose(); deleted.dispose(); await unregister() }
+  let deleted: { dispose(): void } | undefined
+  function close() {
+    active = false
+    for (const stop of watchers.values()) stop()
+    command.dispose()
+    deleted?.dispose()
+  }
+  try {
+    deleted = ctx.events.on('thread.deleted', async ({ threadId }: any) => {
+      if (!active) return
+      removed.add(threadId)
+      for (const doc of docs) if (doc.conversation === threadId) { doc.conversation = ''; bind(doc) }
+      await save()
+    })
+    for (const doc of docs) bind(doc)
+  } catch (error) {
+    close()
+    throw error
+  }
+  return async () => { close(); await unregister() }
 }
