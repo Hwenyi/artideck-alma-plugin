@@ -71,7 +71,9 @@ async function register(cli: string, source: string, instance: string) {
     if (!current) return
     if (registered && current !== registered) throw conflict
     if (owned(current) !== instance) return
-    if (await run('remove', integration.name)) throw Error('回传副本未注销。')
+    await run('remove', integration.name)
+    const remaining = await run('list')
+    if (remaining === current && session(remaining).instance === instance) throw Error('回传副本未注销。')
   }
   try {
     mkdirSync(stage)

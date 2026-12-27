@@ -49,11 +49,11 @@ set -eu
 cd "$HOME"
 case "$2" in
   add) rm -rf hub; cp -R "$3" hub; if test -f lose; then exit 1; fi;;
-  remove) rm -rf hub;;
+  remove) if ! test -f stuck; then rm -rf hub; fi;;
   list) ;;
   *) exit 2;;
 esac
-if test -d hub; then
+if test "$2" = remove || test -d hub; then
   printf '{"data":{"integrations":[{"name":"artideck-alma","dir":"%s/hub"}]}}' "$HOME"
 else
   printf '{"data":{"integrations":[]}}'
@@ -148,7 +148,10 @@ fi\n`, { mode: 0o700 })
     expect(session()).not.toBe(key)
     expect(await handlers.get('feedback').handler(key, {})).toBe('invalid')
     expect(readdirSync(hub).sort()).toEqual(['integration.json', 'main.mjs', 'session.json'])
-    await again()
+    writeFileSync(join(home, 'stuck'), '')
+    await expect(again()).rejects.toThrow('回传副本未注销')
+    expect(existsSync(hub)).toBe(true)
+    rmSync(join(home, 'stuck'))
     writeFileSync(join(home, 'lose'), '')
     await expect(start()).rejects.toThrow('重新启用')
     expect(existsSync(hub)).toBe(false)
