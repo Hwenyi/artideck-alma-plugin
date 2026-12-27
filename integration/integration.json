@@ -2,7 +2,7 @@
   "manifest": 1,
   "name": "artideck-alma",
   "label": "Alma",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "command": [
     "node",
     "main.mjs"

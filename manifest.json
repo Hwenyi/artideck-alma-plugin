@@ -1,7 +1,8 @@
 {
   "id": "artideck-alma",
   "name": "Artideck for Alma",
-  "version": "0.8.0",
+  "version": "0.9.0",
+  "repository": "https://github.com/Hwenyi/artideck-alma-plugin",
   "description": "通过 Artideck Integration 将批注、回答和画板反馈送回原 Alma 对话。",
   "author": "Artideck for Alma contributors",
   "main": "main.ts",
@@ -12,6 +13,9 @@
   "permissions": [
     "notifications",
     "network:localhost",
+    "network:domain:registry.npmjs.org",
+    "network:domain:github.com",
+    "network:domain:release-assets.githubusercontent.com",
     "filesystem:read",
     "filesystem:write",
     "filesystem:delete",
