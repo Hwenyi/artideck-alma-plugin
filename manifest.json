@@ -1,0 +1,66 @@
+{
+  "id": "artideck-alma",
+  "name": "Artideck for Alma",
+  "version": "0.8.0",
+  "description": "通过 Artideck Integration 将批注、回答和画板反馈送回原 Alma 对话。",
+  "author": "Artideck for Alma contributors",
+  "main": "main.ts",
+  "engines": {
+    "alma": ">=0.1.0"
+  },
+  "type": "composite",
+  "permissions": [
+    "notifications",
+    "network:localhost",
+    "filesystem:read",
+    "filesystem:write",
+    "filesystem:delete",
+    "process:spawn",
+    "chat:read",
+    "chat:write",
+    "settings:write"
+  ],
+  "activationEvents": [
+    "onStartup"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "check",
+        "title": "检查 Artideck"
+      },
+      {
+        "id": "feedback",
+        "title": "Artideck · 评论回传状态"
+      },
+      {
+        "id": "mode",
+        "title": "Artideck · 选择模式"
+      },
+      {
+        "id": "recheck",
+        "title": "Artideck · 复查作品"
+      }
+    ],
+    "configuration": {
+      "title": "Artideck",
+      "properties": {
+        "自动处理评论": {
+          "type": "boolean",
+          "default": true,
+          "description": "发送评论或回复后，Alma 会在原对话中自动处理。关闭后只通知。"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "Not selected",
+            "Artifacts Only",
+            "Full"
+          ],
+          "default": "Not selected",
+          "description": "Artifacts Only 加载 2 个创作技能，Full 加载全部 8 个并自动引导工作流。切换不影响评论回传。"
+        }
+      }
+    }
+  }
+}
