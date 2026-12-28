@@ -1,7 +1,7 @@
 {
   "id": "artideck-alma",
   "name": "Artideck for Alma",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "repository": "https://github.com/Hwenyi/artideck-alma-plugin",
   "description": "通过 Artideck Integration 将批注、回答和画板反馈送回原 Alma 对话。",
   "author": "Artideck for Alma contributors",
@@ -61,7 +61,7 @@
             "Full"
           ],
           "default": "Full",
-          "description": "Artifacts Only 加载 2 个创作技能，Full 加载全部 8 个并自动引导工作流。切换不影响评论回传。"
+          "description": "Artifacts Only 加载 2 个创作技能，Full 加载全部 9 个并自动引导工作流。切换不影响评论回传。"
         }
       }
     }

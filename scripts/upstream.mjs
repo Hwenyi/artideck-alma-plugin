@@ -32,9 +32,9 @@ const tree = new Map(response.tree.map(entry => [entry.path, entry]))
 // Changes here require an explicit protocol review, even on a stable release.
 const reviewed = {
   LICENSE: 'cfa4cc0c4f50b7c332505373f5095b9db4a00b30',
-  'skills/artifacts/app': 'a0d177fc7e14d202adeda762332a02a6743eb060',
-  'hooks': 'bda7a95a60e9a69e78ee4c85f8cd2a472299fa56',
-  'hook/src': 'e049782f88a2ed173872fc4a1f7af138be85bad8',
+  'skills/artifacts/app': '8e3e25b9bfa91fe7dfc48818e4522714f1be9ccf',
+  'hooks': '45f76d27743e29d4ee4918e905c134438566ac63',
+  'hook/src': 'fb9d96b8c4d8e72f916131c89ef51fdbd582dd1d',
   'docs/integrations.md': '26a5db9e4065c412a12f988de82507acc10af192',
 }
 for (const [path, sha] of Object.entries(reviewed)) assert.equal(tree.get(path)?.sha, sha, `Review required: ${path}`)
@@ -64,10 +64,10 @@ const paths = files.map(e => e.path).sort()
 // Pin the reviewed list independently of both the checkout and the next tag.
 const inventoryText = paths.filter(p => p.startsWith('skills/')).map(p => `upstream/${p}\n`).join('')
 assert.equal(createHash('sha256').update(inventoryText).digest('hex'),
-  '9e56c990560125751de73f2784804e2041f8a62c9413f029548d5781bdad9337', 'Review skill and reference inventory')
+  '48fc2acf2c270c382943c220211d3fa75bc0922fc1a7056b6761d0f3a2a3bbdd', 'Review skill and reference inventory')
 assert.deepEqual(inventory('upstream').sort(), [...paths, 'package.json'].sort(), 'Resource inventory changed')
 const names = paths.filter(p => p.endsWith('/SKILL.md')).map(p => p.split('/')[1])
-assert.deepEqual(names, ['artifacts', 'brainstorming', 'design-system', 'executing-specs', 'interface-craft', 'route', 'using-git-worktrees', 'verifying'])
+assert.deepEqual(names, ['artifacts', 'brainstorming', 'design-system', 'executing-specs', 'interface-craft', 'product-structure', 'route', 'using-git-worktrees', 'verifying'])
 const updating = mode === 'sync' && version !== current
 const temp = updating ? mkdtempSync('scripts/.sync-') : null
 const root = updating ? join(temp, 'candidate') : 'upstream'
