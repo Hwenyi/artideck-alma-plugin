@@ -16,8 +16,10 @@ export async function activateMode(ctx: any, api: (route: string, method?: strin
   const subset = almaDir('artideck-alma/lite')
   const unset = 'Not selected'
   const setMode = (value: string) => ctx.settings.update('mode', value)
-  if (ctx.settings.get('mode') === '未选择') await setMode(unset)
-  const current = () => ctx.settings.get('mode', unset)
+  const saved = ctx.settings.get('mode')
+  const firstRun = !saved || saved === unset || saved === '未选择'
+  if (firstRun) await setMode('Full')
+  const current = () => ctx.settings.get('mode', 'Full')
   const report = (e: Error) => ctx.ui.showNotification(`Artideck v${manifest.version} · Skills ${upstream.version} · ${e.message} 请检查技能目录和设置后重新启用插件。`, { type: 'error' })
   const refresh = () => api('skills/refresh', 'POST')
   const target = (path: string) => {
@@ -117,10 +119,7 @@ export async function activateMode(ctx: any, api: (route: string, method?: strin
   const route = ctx.events.on('chat.system.transform', workflow(source,
     () => active && applied === 'Full' && current() === 'Full' && owned() === source, report))
   const timer = setInterval(sync, 750)
-  if (current() === unset && !await ctx.storage.local.get('modeAsked', false)) {
-    await ctx.storage.local.set('modeAsked', true)
-    void choose().catch(report)
-  }
+  if (firstRun) void choose().catch(report)
   return async () => {
     active = false
     clearInterval(timer)

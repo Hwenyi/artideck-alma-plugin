@@ -30,7 +30,7 @@ if (!process.env.ARTIDECK_TEST_HOME) {
     handlers.set(id, value)
     return { dispose: () => handlers.delete(id) }
   }
-  let mode = 'Full', fail = false
+  let mode: string | undefined = 'Full', fail = false
   const ctx = {
     extensionPath: plugin, commands: { register }, events: { on: register },
     settings: { get: (key: string, fallback: any) => key === 'mode' ? mode : fallback, update: (_: string, value: string) => { mode = value } },
@@ -58,6 +58,22 @@ if test "$2" = remove || test -d hub; then
 else
   printf '{"data":{"integrations":[]}}'
 fi\n`, { mode: 0o700 })
+
+  test('first activation loads Full even when the picker is dismissed', async () => {
+    let prompts = 0
+    const firstRun = { ...ctx,
+      ui: { ...ctx.ui, showQuickPick: () => { prompts++ } },
+    }
+    for (const initial of [undefined, 'Not selected', '未选择']) {
+      mode = initial
+      const stop = await activateMode(firstRun, api)
+      try {
+        expect(mode).toBe('Full')
+        expect(readlinkSync(link)).toBe(skills)
+      } finally { await stop() }
+    }
+    expect(prompts).toBe(3)
+  })
 
   test('Full follows additions and removals, startup failure retains the choice and removes broken links', async () => {
     const first = await activateMode(ctx, api)

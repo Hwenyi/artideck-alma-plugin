@@ -13,7 +13,7 @@ https://github.com/Hwenyi/artideck-alma-plugin
 在 macOS 上准备 Node.js 20.12 或更高版本及 npm。插件优先复用协议兼容的本机 `adeck`。没有可用版本时，首次准备需要联网，私有运行时放在 `~/.config/alma/artideck-alma/runtime/`。不用全局安装，也不用改 shell 配置。
 
 - **Artifacts Only** 加载 `artifacts` 和 `interface-craft`。
-- **Full** 加载全部配套技能，并为会话提供工作流程指引。
+- **Full**（默认）加载全部配套技能，并为会话提供工作流程指引。
 - 在插件设置里关闭「自动处理评论」可改为只通知。停用插件会撤销技能入口、监听和本插件的 Hub 注册。用户作品与批注会保留。
 
 运行「检查 Artideck」核对插件、CLI 和技能版本。使用「Artideck · 评论回传状态」确认回传。后续在插件设置中点「更新」，由 Alma 下载和重新激活。
