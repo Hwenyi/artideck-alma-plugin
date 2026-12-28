@@ -27,16 +27,23 @@ export function classify(raw: string, artifact: string): Result {
     const { data, outcome } = JSON.parse(raw)
     if (data?.artifact !== artifact) return unknown
     if (data.status === 'issues') return { state:'issues', detail: data.issues.slice(0,3).map((i:any) => [i.code,i.path,i.line,i.message].filter(Boolean).join(' ')).join('\n').slice(0,900) || '请检查源文件' }
-    if (data.status === 'pending' || data.pending?.length) return { state:'pending', detail:'待定 · '+(data.pending?.join(', ') || '等待合并或渲染') }
-    if (outcome === 'success' && data.status === 'clean' && !data.issues?.length && (!data.runtime || ['clean','not_required'].includes(data.runtime))) return { state:'clean', detail:'通过' }
+    if (data.status === 'pending' || data.pending?.length) {
+      const browser = data.pending?.some((item:unknown) => typeof item === 'string' && /^browser_not_run(:|$)/.test(item))
+      return { state:'pending', detail:browser ? '画板尚未完成浏览器验证' : '检查仍未完成' }
+    }
+    const warningsOnly = data.issues === undefined || (Array.isArray(data.issues) && data.issues.every((i:any) =>
+      i?.severity === 'warning' && typeof i.code === 'string' && i.code.trim()))
+    if (outcome === 'success' && data.status === 'clean' && warningsOnly &&
+        (data.pending === undefined || Array.isArray(data.pending)) &&
+        (data.runtime === undefined || ['clean','not_required'].includes(data.runtime))) return { state:'clean', detail:'通过' }
   } catch {}
   return unknown
 }
 
 export function check(cli: string, t: Target, thread: string, turn: string, signal: AbortSignal) {
   return new Promise<Result>(done => {
-    execFile(cli, ['check','--project-dir',t.project,'--artifact',t.artifact,'--timeout','2','--json'], {
-      signal, timeout:4500, env:{ ...process.env, ALMA_THREAD_ID:thread, ALMA_MESSAGE_ID:turn, RYUGI_WRITER_AGENT:'Alma' },
+    execFile(cli, ['check','--project-dir',t.project,'--artifact',t.artifact,'--json'], {
+      signal, timeout:30000, env:{ ...process.env, ALMA_THREAD_ID:thread, ALMA_MESSAGE_ID:turn, RYUGI_WRITER_AGENT:'Alma' },
     }, (err, stdout) => done(err && ![3,4].includes(Number(err.code)) ? unknown : classify(stdout,t.artifact)))
   })
 }

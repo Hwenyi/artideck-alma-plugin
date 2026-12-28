@@ -4,7 +4,7 @@ import { isAbsolute, resolve } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { check, target, unknown, type Result, type Target } from './checks'
 
-type Entry = Target & { thread: string; turn: string; order: number; status: string; toolState: string; revision: number; url?: string; warned?: Result; result?: Result; controller: AbortController }
+type Entry = Target & { thread: string; turn: string; order: number; status: string; toolState: string; revision: number; ended?: boolean; finalized?: boolean; manual?: boolean; url?: string; warned?: Result; result?: Result; controller: AbortController }
 type Call = { entry: Entry; before?: Buffer }
 const matches = (thread:string, turn:string, id:string) => !!id && (turn === id || turn === `${thread}--${id}`)
 const threadRoute = (id:string, suffix='') => `threads/${encodeURIComponent(id)}${suffix}`
@@ -62,19 +62,14 @@ export function activateActivity(ctx:any, cli:string, api:(route:string)=>Promis
     const entry:Entry = {...t,thread:c.threadId,turn:c.messageId,order,revision:0,toolState:'工具执行中',status:'工作中',controller:new AbortController()}
     calls.set(c,{entry,before})
   }
-  async function validate(e:Entry, retry=true):Promise<Result|undefined> {
+  async function validate(e:Entry):Promise<Result|undefined> {
     const signal = e.controller.signal
     try {
       await wait(220,undefined,{signal})
       if (!current(e)) return
       const result = await run(cli,e,e.thread,e.turn,signal)
       if (!current(e)) return
-      e.result = result
-      if (result.state === 'pending' && retry) {
-        await wait(1000,undefined,{signal})
-        return validate(e,false)
-      }
-      return result
+      return e.result = result
     } catch { if(current(e)) return e.result = unknown }
   }
   function schedule(e:Entry) {
@@ -109,21 +104,29 @@ export function activateActivity(ctx:any, cli:string, api:(route:string)=>Promis
     void observe(e)
     const result = await Promise.race([job,wait(850,undefined,{ref:false})])
     if (!current(e)) return
-    if (!result && !failed && output.result && typeof output.result==='object' && !Array.isArray(output.result)) {
-      output.result = {...output.result,artideckCheck:'检查仍在进行，交付前请用 adeck check 核实最新结果'}
-    }
-    if (result && result.state !== 'clean' && !failed) {
+    if (!failed && output && result?.state !== 'clean') {
+      const hint = !result || result.state==='pending'
+        ? `${e.artifact} · 检查尚未完成，交付前请用 adeck check 核实最新结果`
+        : label(e)
       const original = output.result ?? input.result
-      if (typeof original === 'string') output.result = `${original}\n${label(e)}`
-      else if (original && typeof original === 'object' && !Array.isArray(original)) output.result = {...original,artideckCheck:label(e)}
+      if (typeof original === 'string') output.result = `${original}\n${hint}`
+      else if (original && typeof original === 'object' && !Array.isArray(original)) output.result = {...original,artideckCheck:hint}
     }
     void job.then(async r=>{
-      if (!current(e) || !r || r.state==='clean') return
+      if (!current(e) || !r || r.state==='clean' || e.result!==r) return
+      if (e.ended) return finalize(e)
       await refresh(e)
-      if (!current(e) || e.result!==r) return
+      if (!current(e) || e.result!==r || e.manual || e.ended || r.state==='pending') return
       if (result && !failed && e.status==='工作中') return
       warn(e)
     })
+  }
+  async function finalize(e:Entry) {
+    e.ended=true
+    if (!e.result || e.finalized || e.manual) return
+    e.finalized=true
+    if (e.result.state==='pending') await schedule(e)
+    if (current(e) && !e.manual) warn(e)
   }
   function warn(e:Entry) {
     if (!e.result || e.result.state==='clean' || e.warned===e.result) return
@@ -136,12 +139,12 @@ export function activateActivity(ctx:any, cli:string, api:(route:string)=>Promis
     if (!current(e) || revision !== e.revision) return
     const states:Record<string,string>={running:'工作中',done:'已结束',idle:'空闲',stopped:'已中止',error:'回合失败'}
     e.status = status?.id===e.thread ? (status.busy ? '工作中' : states[status.state] ?? '未知') : '状态不可用'
-    if (['已结束','已中止','回合失败','空闲'].includes(e.status)) warn(e)
+    if (['已结束','已中止','回合失败','空闲'].includes(e.status)) void finalize(e)
   }
   async function observe(e:Entry) {
     for (const ms of [1500,3500,10000,30000]) {
       await wait(ms,undefined,{signal:e.controller.signal,ref:false}).catch(()=>{})
-      if (!current(e)) return
+      if (!current(e) || e.ended) return
       await refresh(e)
       if (e.status!=='工作中') return
     }
@@ -152,7 +155,7 @@ export function activateActivity(ctx:any, cli:string, api:(route:string)=>Promis
     onTool('tool.didExecute', finish),
     onTool('tool.onError', (i,o) => finish(i,o,true)),
     ctx.events.on('chat.message.didReceive',({threadId,message}:any)=>{
-      for(const e of latest.values()) if(e.thread===threadId && matches(threadId,e.turn,message?.id)) void refresh(e)
+      for(const e of latest.values()) if(e.thread===threadId && matches(threadId,e.turn,message?.id)) void finalize(e)
     }),
     ctx.events.on('thread.deleted',({threadId}:any)=>{for(const e of latest.values()) if(e.thread===threadId)remove(e)}),
     ctx.commands.register('recheck',{title:'Artideck · 复查作品',async handler(){
@@ -162,11 +165,17 @@ export function activateActivity(ctx:any, cli:string, api:(route:string)=>Promis
       const selected = list.length===1 ? 0 : await ctx.ui.showQuickPick(list.map((e,i)=>({label:label(e),description:e.project,value:String(i)})),{title:'选择复查作品'})
       if (selected==null) return
       const e=list[Number(selected)]
-      if (!e || !current(e)) return
-      await refresh(e)
-      if (!current(e)) return
-      const result = await schedule(e)
-      if (result && current(e)) ctx.ui.showNotification(`${label(e)}\n${e.toolState} · 对话${e.status} · 授权未知 · 活动同步不可用${e.url ? "\n"+e.url : ""}`,{type:result.state==='clean'?'success':'warning'})
+      if (!e || !current(e) || e.manual) return
+      e.manual=true
+      try {
+        const initial = !e.result
+        let [result] = await Promise.all([schedule(e),refresh(e)])
+        if (initial && result?.state==='pending' && e.ended && current(e)) result=await schedule(e)
+        if (!result || !current(e)) return
+        if (e.ended) e.finalized=true
+        e.warned=result
+        ctx.ui.showNotification(`${label(e)}\n${e.toolState} · 对话${e.status} · 授权未知 · 活动同步不可用${e.url ? "\n"+e.url : ""}`,{type:result.state==='clean'?'success':'warning'})
+      } finally { e.manual=false }
     }}),
   ]
   return {
