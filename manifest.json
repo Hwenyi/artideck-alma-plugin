@@ -1,7 +1,7 @@
 {
   "id": "artideck-alma",
   "name": "Artideck for Alma",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "repository": "https://github.com/Hwenyi/artideck-alma-plugin",
   "description": "通过 Artideck Integration 将批注、回答和画板反馈送回原 Alma 对话。",
   "author": "Artideck for Alma contributors",
