@@ -2,7 +2,7 @@
 
 One artboard for the whole system, named after the product (`<product>-design-system`). Each step gets its own canvas page; a new round of the same step goes below the last, as adeck:artifacts says for appending. Boards are 1280×800 for screens, the device size for device screens, 640×400 or taller for a sheet; size `h` to the content.
 
-Device screens, in every step, follow the reference for the product's platform under [platforms/](platforms/): [ios.md](platforms/ios.md) for iPhone. A platform without a reference gets plain boards at its screen size; say there is no device frame for it yet. Icons are `<ryugi-icon name>` (Lucide) unless the platform reference adds more. Each board links `../tokens.css`, the one file holding the system's values: light on `:root`, dark on `[data-appearance="dark"]`, in the role names (`--color-bg`, `--color-surface`, `--color-text`, `--color-accent`…). Every screen reads these variables. [examples/](examples/) has a worked set for a made-up product; take its shape, not its values.
+Device screens, in every step, follow the reference for the product's platform under [platforms/](platforms/): [ios.md](platforms/ios.md) for iPhone and [ipados.md](platforms/ipados.md) for iPad. A platform without a reference gets plain boards at its screen size; say there is no device frame for it yet. Icons are `<ryugi-icon name>` (Lucide) unless the platform reference adds more. Each board links `../tokens.css`, the one file holding the system's values: light on `:root`, dark on `[data-appearance="dark"]`, in the role names (`--color-bg`, `--color-surface`, `--color-text`, `--color-accent`…). Every screen reads these variables. [examples/](examples/) has a worked set for a made-up product; take its shape, not its values.
 
 Every round's title note starts with what it decides and why now, in your human partner's language, for example: "Tokens · color. Everything after this is drawn in these colors, so they come first. Pick on the board and submit; anything you don't pick I take as the recommendation."
 
@@ -17,7 +17,7 @@ What you read here is the content of every later board: real pages, real copy, r
 
 C and D get one **What exists** board: findings as `location — problem — value`. When they named a reference project, a second board shows its structure.
 
-C draws every step below in one round, each on its own canvas page, with choice groups only where the code disagrees with itself; the round's state line is `Waiting on you: a reply. Next: landing it in code.` A, B and D draw one step per round.
+C draws every step below in one round, each on its own canvas page, with choice groups only where the code disagrees with itself; the round's state line is `Waiting on you: a reply. Next: landing it in code.` In A, B and D, follow the round rules in SKILL.md. A sheet derived entirely from accepted picks can accompany the next choice on a separate page.
 
 ## 1 · Direction
 

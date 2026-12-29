@@ -1155,6 +1155,7 @@ function selectOutput(argv, optionSpecs, env = process.env) {
 		"jsonl",
 		"raw",
 		"source",
+		"markdown",
 		"quiet"
 	].includes(requested);
 	const options = {
@@ -1862,6 +1863,7 @@ function resolveSelection(argv) {
 		"exclude": { "type": "string" },
 		"explore": { "type": "string" },
 		"ask": { "type": "string" },
+		"entry": { "type": "string" },
 		"choice": { "type": "string" },
 		"round": { "type": "string" },
 		"withdraw": { "type": "boolean" },
@@ -2022,6 +2024,7 @@ function resolveSelection(argv) {
 		"exclude": { "type": "string" },
 		"explore": { "type": "string" },
 		"ask": { "type": "string" },
+		"entry": { "type": "string" },
 		"choice": { "type": "string" },
 		"round": { "type": "string" },
 		"withdraw": { "type": "boolean" },
@@ -2189,6 +2192,7 @@ function reportFailure(argv, error, selection) {
 			"exclude": { "type": "string" },
 			"explore": { "type": "string" },
 			"ask": { "type": "string" },
+			"entry": { "type": "string" },
 			"choice": { "type": "string" },
 			"round": { "type": "string" },
 			"withdraw": { "type": "boolean" },
