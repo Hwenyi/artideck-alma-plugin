@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "adeck",
-  "version": "2.3.23",
+  "version": "2.3.29",
   "repository": "https://github.com/Innei/artideck",
-  "commit": "c0f585be769bd715be1fe9e63beac28ee8f694d2"
+  "commit": "c799ba5adbc1600bc07b7b8a41f8eb402bdf7b1d"
 }
